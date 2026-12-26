@@ -456,8 +456,8 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var LS = { key: 'dg_gemini_key', model: 'dg_model', history: 'dg_history', mode: 'dg_mode' };
-  var DEFAULT_MODEL = 'gemini-3.8-flash';
-  var MODEL_CHAIN = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'];
+  var DEFAULT_MODEL = 'gemini-2.5-flash';
+  var MODEL_CHAIN = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];
   var RED = '#dc2626';
   var MAX_EDGE = 1800;
 
@@ -655,7 +655,17 @@
 
   function setStatus(html) {
     var el = $('gradeStatus');
-    if (el) el.innerHTML = html || '';
+    if (!el) return;
+    el.style.color = '';
+    el.style.fontWeight = '';
+    el.innerHTML = html || '';
+  }
+  function setStatusErr(msg) {
+    var el = $('gradeStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = '#dc2626';
+    el.style.fontWeight = '700';
   }
 
   /* ---------------- Gemini ---------------- */
@@ -672,12 +682,17 @@
           { inlineData: { mimeType: 'image/jpeg', data: b64(dataUrl) } }
         ]
       }],
-      generationConfig: { temperature: 0, maxOutputTokens: 8192, responseMimeType: 'application/json' }
+      generationConfig: { temperature: 0, maxOutputTokens: 8192, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } }
     };
   }
   function relaxBody(body) {
     var copy = JSON.parse(JSON.stringify(body));
-    if (copy.generationConfig) delete copy.generationConfig.responseMimeType;
+    if (copy.generationConfig) { delete copy.generationConfig.responseMimeType; delete copy.generationConfig.thinkingConfig; }
+    return copy;
+  }
+  function relaxBody2(body) {
+    var copy = JSON.parse(JSON.stringify(body));
+    delete copy.generationConfig;
     return copy;
   }
   function isConfigError(err) {
@@ -715,7 +730,7 @@
   function postOnce(model, body, apiKey) {
     var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 120000) : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 200000) : null;
     return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
@@ -758,7 +773,10 @@
       var model = chain[i++];
       return postOnce(model, body, apiKey).catch(function (err) {
         state.lastError = err;
-        if (isConfigError(err)) return postOnce(model, relaxBody(body), apiKey);
+        if (isConfigError(err)) return postOnce(model, relaxBody(body), apiKey).catch(function (e2) {
+          if (isConfigError(e2)) return postOnce(model, relaxBody2(body), apiKey);
+          throw e2;
+        });
         if (err && err.tryNextModel) return next();
         throw err;
       });
@@ -769,7 +787,7 @@
   function errorMessage(err) {
     if (!err) return 'حصل خطأ غير معروف';
     if (err.kind === 'nokey') return 'مفيش مفتاح Gemini محفوظ. افتح «الإعدادات» وألصقه.';
-    if (err.kind === 'timeout') return 'الخدمة اتأخرت في الرد. جرّب تاني.';
+    if (err.kind === 'timeout') return 'الخدمة اتأخرت في الرد. جرّب تاني — أول مرة بتاخد وقت أطول من اللي بعدها.';
     if (err.kind === 'network') return 'مش قادر أوصل لجوجل. اتأكد من الإنترنت وجرب تاني.';
     if (err.kind === 'empty') return err.message;
     var m = String(err.message || '');
@@ -935,8 +953,9 @@
       setStatus('اتقرأ ' + rows.length + ' صف، منهم ' + read + ' فيه إجابة. راجع اللي تحت.');
     }).catch(function (err) {
       state.lastError = err;
-      setStatus('');
-      toast(errorMessage(err), 5000);
+      var msg = errorMessage(err);
+      setStatusErr(msg);
+      toast(msg, 6000);
     }).then(function () {
       state.busy = false;
       refreshButtons();
@@ -1157,7 +1176,9 @@
       var file = null;
       try { file = new File([blob], 'تصحيح-' + stamp() + '.png', { type: 'image/png' }); } catch (e) { file = null; }
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: 'تصحيح التسميع' }).catch(function () {});
+        var res = state.result || {};
+        var cap = 'تصحيح التسميع — ' + res.points + ' / ' + res.total;
+        navigator.share({ files: [file], title: 'تصحيح التسميع', text: cap }).catch(function () {});
       } else {
         downloadBlob(blob, 'تصحيح-' + stamp() + '.png');
         toast('المشاركة مش متاحة هنا — الصورة اتحفظت');
