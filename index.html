@@ -1,162 +1,1355 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>مُصحّح التسميع</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    * {
-      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-    body {
-      background-color: #f4f5f7;
-      color: #111827;
-      overflow-x: hidden;
-    }
-    .sheet-canvas-wrap {
-      position: relative;
-      border-radius: 16px;
-      overflow: hidden;
-      background: #1f2937;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
-    }
-    canvas#gradeCanvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      touch-action: pan-y;
-    }
-    :root { color-scheme: light; }
-    .hidden { display: none; }
-    .safe-bottom {
-      padding-bottom: max(12px, env(safe-area-inset-bottom));
-    }
-    @media print {
-      .no-print { display: none !important; }
-      body { background: #fff; }
-      .sheet-canvas-wrap { box-shadow: none; border-radius: 0; }
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#dc2626" />
+<title>مُصحّح التسميع</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --red:#dc2626; --red-50:#fef2f2; --red-100:#fee2e2; --red-200:#fecaca; --red-700:#b91c1c;
+    --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --bg:#f4f5f7; --card:#ffffff;
+    --green:#15803d; --green-50:#f0fdf4; --amber:#b45309; --amber-50:#fffbeb;
+  }
+  *{ box-sizing:border-box; font-family:'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; }
+  body{ background:var(--bg); color:var(--ink); min-height:100vh; overflow-x:hidden; display:flex; flex-direction:column; }
+  h1,h2,h3,p{ margin:0; }
+  button{ font:inherit; cursor:pointer; border:0; background:none; color:inherit; }
+  input,textarea{ font:inherit; }
+  .hidden{ display:none !important; }
+
+  header.app{ position:sticky; top:0; z-index:30; background:rgba(255,255,255,.96); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); padding:10px 14px; }
+  .hwrap{ max-width:720px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .brand{ display:flex; align-items:center; gap:10px; min-width:0; }
+  .logo{ width:40px; height:40px; border-radius:12px; background:var(--red); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:19px; box-shadow:0 1px 2px rgba(0,0,0,.12); flex:none; }
+  .brand h1{ font-size:16px; font-weight:800; line-height:1.2; }
+  .brand p{ font-size:11px; color:var(--muted); line-height:1.3; }
+  .hbtns{ display:flex; align-items:center; gap:6px; flex:none; }
+  .chip-btn{ padding:8px 12px; border-radius:12px; font-size:12px; font-weight:700; background:#f3f4f6; color:#374151; border:1px solid transparent; transition:.15s; }
+  .chip-btn.on{ background:var(--red-50); color:var(--red-700); border-color:var(--red-200); }
+  .chip-btn:active{ transform:scale(.96); }
+
+  nav.bottom{ position:fixed; bottom:0; left:0; right:0; z-index:30; background:#fff; border-top:1px solid var(--line); padding-bottom:max(6px, env(safe-area-inset-bottom)); }
+  .navwrap{ max-width:720px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; padding:6px; }
+  .step-btn{ padding:10px 4px; border-radius:12px; font-size:12px; font-weight:800; color:#4b5563; background:transparent; transition:.15s; }
+  .step-btn:active{ transform:scale(.97); }
+  .step-btn.on{ background:var(--red); color:#fff; }
+
+  main{ flex:1; width:100%; max-width:720px; margin:0 auto; padding:14px 12px 96px; display:flex; flex-direction:column; gap:12px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; box-shadow:0 1px 2px rgba(17,24,39,.04); }
+  .card h2{ font-size:14px; font-weight:800; }
+  .sub{ font-size:11.5px; color:var(--muted); line-height:1.6; }
+  .row{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .stack{ display:flex; flex-direction:column; gap:10px; }
+  .btn{ padding:12px 14px; border-radius:12px; font-size:13.5px; font-weight:800; text-align:center; transition:.15s; }
+  .btn:active{ transform:scale(.985); }
+  .btn-dark{ background:var(--ink); color:#fff; }
+  .btn-red{ background:var(--red); color:#fff; }
+  .btn-ghost{ background:#f3f4f6; color:#374151; }
+  .btn-line{ background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .btn:disabled{ opacity:.45; }
+  .btn-sm{ padding:8px 12px; font-size:12px; border-radius:10px; }
+  .link{ color:var(--red); font-weight:700; font-size:12px; text-decoration:underline; }
+
+  .seg{ display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#f3f4f6; padding:4px; border-radius:12px; }
+  .seg button{ padding:8px 6px; border-radius:9px; font-size:12px; font-weight:800; color:#4b5563; transition:.15s; }
+  .seg button.on{ background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.1); }
+  .seg.red button.on{ background:var(--red); color:#fff; box-shadow:none; }
+
+  textarea#keyTextarea{ direction:ltr; text-align:left; width:100%; min-height:150px; border:1px solid #d1d5db; border-radius:12px; padding:10px; font-size:12.5px; line-height:1.9; resize:vertical; outline:none; }
+  textarea#keyTextarea:focus, input.field:focus{ border-color:var(--red); box-shadow:0 0 0 3px rgba(220,38,38,.12); }
+  input.field{ width:100%; border:1px solid #d1d5db; border-radius:12px; padding:10px 12px; font-size:13px; outline:none; }
+
+  .dropzone{ display:block; border:2px dashed #d1d5db; border-radius:16px; padding:18px 12px; text-align:center; background:#fafafa; transition:.15s; }
+  .dropzone:active{ border-color:var(--red); }
+  .dropzone .ico{ font-size:24px; }
+  .dropzone .t{ font-size:13px; font-weight:800; margin-top:4px; }
+  .dropzone .s{ font-size:11px; color:var(--muted); }
+
+  .banner{ border-radius:12px; padding:10px 12px; font-size:12px; line-height:1.7; border:1px solid var(--red-200); background:var(--red-50); color:var(--red-700); font-weight:700; }
+  .banner.info{ border-color:#bfdbfe; background:#eff6ff; color:#1d4ed8; }
+  .banner.ok{ border-color:#bbf7d0; background:var(--green-50); color:var(--green); }
+
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; }
+  .kchip{ direction:ltr; display:inline-flex; align-items:center; gap:5px; background:#f3f4f6; border:1px solid var(--line); border-radius:9px; padding:4px 8px; font-size:11.5px; font-weight:700; }
+  .kchip b{ color:var(--red-700); font-weight:800; }
+
+  .sheet-wrap{ position:relative; border-radius:16px; overflow:hidden; background:#1f2937; box-shadow:0 10px 25px -5px rgba(0,0,0,.2); }
+  canvas#gradeCanvas{ display:block; width:100%; height:auto; }
+  #sheetPreview{ display:block; width:100%; height:auto; border-radius:16px; }
+
+  .scorebox{ display:flex; align-items:center; gap:14px; }
+  .scorenum{ font-size:34px; font-weight:800; color:var(--red); line-height:1; letter-spacing:.5px; }
+  .scorenum small{ font-size:15px; color:var(--muted); font-weight:800; }
+  .breakdown{ display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; font-weight:700; color:var(--muted); }
+  .breakdown span b{ font-weight:800; }
+
+  .rowitem{ display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px dashed #eef0f3; }
+  .rowitem:last-child{ border-bottom:0; }
+  .rownum{ width:24px; height:24px; flex:none; border-radius:8px; background:#f3f4f6; color:#4b5563; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .rowmain{ flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .rowexp{ font-size:10.5px; color:var(--muted); font-weight:700; }
+  .rowin{ width:100%; border:1px solid #e5e7eb; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700; outline:none; background:#fff; }
+  .rowin:focus{ border-color:var(--red); }
+  .rowin.empty{ color:#9ca3af; font-weight:600; }
+  .badge{ flex:none; min-width:34px; text-align:center; padding:4px 7px; border-radius:8px; font-size:11px; font-weight:800; }
+  .badge.ok{ background:var(--green-50); color:var(--green); }
+  .badge.half{ background:var(--amber-50); color:var(--amber); }
+  .badge.bad{ background:var(--red-50); color:var(--red-700); }
+  .badge.none{ background:#f3f4f6; color:#6b7280; }
+
+  #toastBox{ position:fixed; bottom:78px; left:50%; transform:translateX(-50%); z-index:50; background:var(--ink); color:#fff; font-size:12.5px; font-weight:700; padding:10px 16px; border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,.2); max-width:88vw; text-align:center; }
+
+  .spinner{ width:16px; height:16px; border:2px solid rgba(220,38,38,.25); border-top-color:var(--red); border-radius:50%; display:inline-block; animation:spin .8s linear infinite; vertical-align:-3px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  .histitem{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px dashed #eef0f3; font-size:12px; }
+  .histitem:last-child{ border-bottom:0; }
+  .histitem b{ color:var(--red); font-size:14px; }
+
+  @media print{
+    header.app, nav.bottom, .no-print{ display:none !important; }
+    body{ background:#fff; }
+    .card{ border:0; box-shadow:none; }
+    .sheet-wrap{ box-shadow:none; border-radius:0; }
+  }
+</style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-200 px-4 py-3 no-print">
-    <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5">
-        <div class="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">✓</div>
-        <div>
-          <h1 class="text-base sm:text-lg font-extrabold text-gray-900 leading-tight">مُصحّح التسميع</h1>
-          <p class="text-[11px] text-gray-500">تصحيح آلي حاسم بالقلم الأحمر • أندرويد</p>
-        </div>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <button id="btnDemo" type="button" class="px-3 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold active:scale-95 transition">تجربة جاهزة</button>
-        <button id="btnHistoryToggle" type="button" class="px-3 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold active:scale-95 transition">السجل (<span id="historyCount">0</span>)</button>
+<body>
+<header class="app no-print">
+  <div class="hwrap">
+    <div class="brand">
+      <div class="logo">✓</div>
+      <div>
+        <h1>مُصحّح التسميع</h1>
+        <p>تصحيح آلي حاسم بالقلم الأحمر • أندرويد</p>
       </div>
     </div>
-  </header>
-
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-gray-200 safe-bottom no-print">
-    <div class="max-w-2xl mx-auto grid grid-cols-3 gap-1 p-1.5">
-      <button data-step="1" class="step-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold flex flex-col items-center gap-0.5 bg-red-600 text-white"><span>١. نموذج الإجابة</span></button>
-      <button data-step="2" class="step-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold flex flex-col items-center gap-0.5 text-gray-600 hover:bg-gray-100"><span>٢. تصوير الورقة</span></button>
-      <button data-step="3" class="step-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold flex flex-col items-center gap-0.5 text-gray-600 hover:bg-gray-100"><span>٣. النتيجة النهائية</span></button>
+    <div class="hbtns">
+      <button id="btnSettings" type="button" class="chip-btn">الإعدادات</button>
+      <button id="btnHistoryToggle" type="button" class="chip-btn">السجل (<span id="historyCount">0</span>)</button>
     </div>
-  </nav>
+  </div>
+</header>
 
-  <main class="flex-1 max-w-2xl w-full mx-auto px-3 sm:px-4 pt-4 pb-24 space-y-4">
-    <div id="toastBox" class="hidden rounded-2xl px-4 py-3 text-sm font-bold border shadow-sm transition"></div>
+<nav class="bottom no-print">
+  <div class="navwrap">
+    <button data-step="1" class="step-btn on" type="button">١. نموذج الإجابة</button>
+    <button data-step="2" class="step-btn" type="button">٢. تصوير الورقة</button>
+    <button data-step="3" class="step-btn" type="button">٣. النتيجة النهائية</button>
+  </div>
+</nav>
 
-    <section class="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm no-print">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 class="text-sm font-extrabold text-gray-900">قاعدة التصحيح الحاسمة</h2>
-          <p class="text-xs text-gray-500">بدون مراجعة يدوية • منع المرادفات والكلمات المتشابهة المعنى</p>
+<main>
+  <div id="toastBox" class="hidden"></div>
+
+  <section id="settingsCard" class="card hidden no-print">
+    <div class="row" style="margin-bottom:8px">
+      <h2>إعدادات القراءة (Gemini)</h2>
+      <span id="keyStatus" class="badge none">مفيش مفتاح</span>
+    </div>
+    <p class="sub" style="margin-bottom:10px">
+      الصورة بتروح لموديل رؤية من جوجل، وده اللي بيقرا خط الإيد. المفتاح بيتحفظ على الجهاز ده بس،
+      ومش موجود جوه الكود ولا بيتبعت لحد تاني.
+    </p>
+    <div class="stack">
+      <input id="keyInput" class="field" type="password" dir="ltr" style="text-align:left" autocomplete="off" spellcheck="false" placeholder="ألصق مفتاح Gemini هنا — AIza..." />
+      <div class="row" style="gap:8px">
+        <button id="btnSaveKey" class="btn btn-dark" style="flex:1" type="button">حفظ المفتاح</button>
+        <button id="btnClearKeyStore" class="btn btn-ghost btn-sm" type="button">مسح</button>
+      </div>
+      <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">مفيش مفتاح؟ هاته مجاناً من Google AI Studio في دقيقة ←</a>
+      <details>
+        <summary class="sub" style="cursor:pointer">الموديل (متغيّرش ده إلا لو محتاج)</summary>
+        <input id="modelInput" class="field" type="text" autocomplete="off" spellcheck="false" style="margin-top:8px" />
+        <p class="sub" style="margin-top:6px">لو الموديل مش متاح عندك، التطبيق بيجرب اللي بعده لوحده.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="card no-print">
+    <div class="row">
+      <div>
+        <h2>قاعدة التصحيح الحاسمة</h2>
+        <p class="sub">بدون مراجعة يدوية • منع المرادفات والكلمات المتشابهة المعنى</p>
+      </div>
+      <div class="seg red" style="min-width:190px">
+        <button type="button" data-mode="strict">صارم (0 / 1)</button>
+        <button type="button" data-mode="tri" class="on">ثلاثي (0 / 0.5 / 1)</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-1" class="step-panel card no-print">
+    <div class="row" style="margin-bottom:10px">
+      <h2>١. إدخال نموذج الإجابة</h2>
+      <button id="btnLoadPrep3" class="link" type="button">تحميل Prep 3 (25 كلمة)</button>
+    </div>
+
+    <div class="seg" style="margin-bottom:10px">
+      <button id="tabPaste" type="button" class="on">لصق نص الإجابة</button>
+      <button id="tabScanKey" type="button">تصوير / رفع صورة النموذج</button>
+    </div>
+
+    <div id="viewPaste" class="stack">
+      <textarea id="keyTextarea" placeholder="1. depressing  1. مُحبِط / كئيب&#10;2. proposal  2. اقتراح&#10;..."></textarea>
+      <div class="row" style="gap:8px">
+        <button id="btnParseKey" class="btn btn-dark" style="flex:1" type="button">اعتماد القائمة المرجعية</button>
+        <button id="btnClearKey" class="btn btn-ghost btn-sm" type="button">مسح</button>
+      </div>
+    </div>
+
+    <div id="viewScanKey" class="hidden stack">
+      <label class="dropzone">
+        <input id="keyImageInput" type="file" accept="image/*" capture="environment" class="hidden" />
+        <div class="ico">📄</div>
+        <div class="t">صوّر ورقة النموذج</div>
+        <div class="s">التطبيق هيقرا الكلمات الإنجليزية ويكوّن القائمة</div>
+      </label>
+      <p id="keyScanStatus" class="sub"></p>
+    </div>
+
+    <div id="keySummary" class="stack hidden" style="margin-top:12px">
+      <div class="banner ok" id="keySummaryText"></div>
+      <div class="chips" id="keyChips"></div>
+    </div>
+  </section>
+
+  <section id="panel-2" class="step-panel card hidden no-print">
+    <h2 style="margin-bottom:10px">٢. تصوير ورقة الطالب</h2>
+    <div id="noKeyBanner" class="banner hidden" style="margin-bottom:10px">
+      مفيش مفتاح محفوظ. اضغط «الإعدادات» فوق وألصق مفتاح Gemini المجاني — بتجيبه من aistudio.google.com/apikey في دقيقة.
+    </div>
+    <div class="stack">
+      <label class="dropzone" id="sheetDrop">
+        <input id="sheetInput" type="file" accept="image/*" capture="environment" class="hidden" />
+        <div class="ico">📷</div>
+        <div class="t">صوّر الورقة أو ارفع صورة</div>
+        <div class="s">خلّي الورقة كلها داخل الكادر والإضاءة كويسة</div>
+      </label>
+      <div id="sheetPreviewWrap" class="hidden">
+        <div class="sheet-wrap"><img id="sheetPreview" alt="ورقة الطالب" /></div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnReshoot" class="btn btn-ghost btn-sm" type="button">تغيير الصورة</button>
+          <span id="sheetMeta" class="sub" dir="ltr"></span>
         </div>
-        <div class="grid grid-cols-2 gap-1.5 bg-gray-100 p-1 rounded-xl">
-          <button id="modeStrict" type="button" class="px-3 py-2 rounded-lg text-xs font-extrabold transition">صارم (0 / 1)</button>
-          <button id="modeTri" type="button" class="px-3 py-2 rounded-lg text-xs font-extrabold bg-red-600 text-white shadow-sm transition">ثلاثي (0 / 0.5 / 1)</button>
+      </div>
+      <button id="btnGrade" class="btn btn-red" type="button" disabled>ابدأ التصحيح</button>
+      <p id="gradeStatus" class="sub"></p>
+    </div>
+  </section>
+
+  <section id="panel-3" class="step-panel card hidden">
+    <div class="row no-print" style="margin-bottom:10px">
+      <h2>٣. النتيجة النهائية</h2>
+      <div class="seg" style="min-width:150px">
+        <button type="button" data-mode="strict">صارم</button>
+        <button type="button" data-mode="tri" class="on">ثلاثي</button>
+      </div>
+    </div>
+
+    <div id="resultEmpty" class="banner info">لسه مفيش نتيجة. صوّر الورقة في الخطوة ٢ وابدأ التصحيح.</div>
+
+    <div id="resultBody" class="hidden stack">
+      <div class="card" style="box-shadow:none;border:0;padding:0">
+        <div class="scorebox">
+          <div class="scorenum" id="scoreNum" dir="ltr">0 <small>/ 0</small></div>
+          <div class="breakdown" id="scoreBreak"></div>
         </div>
       </div>
-    </section>
-
-    <section id="panel-1" class="step-panel bg-white rounded-2xl p-4 border border-gray-200 shadow-sm space-y-4 no-print">
-      <div class="flex items-center justify-between">
-        <h2 class="text-base font-extrabold text-gray-900">١. إدخال نموذج الإجابة</h2>
-        <button id="btnLoadPrep3" type="button" class="text-xs font-bold text-red-600 underline">تحميل Prep 3 (25 كلمة)</button>
+      <div class="sheet-wrap"><canvas id="gradeCanvas"></canvas></div>
+      <div class="row" style="gap:8px">
+        <button id="btnSaveImg" class="btn btn-dark btn-sm" style="flex:1" type="button">حفظ الصورة</button>
+        <button id="btnShareImg" class="btn btn-line btn-sm" style="flex:1" type="button">مشاركة</button>
+        <button id="btnBackToShot" class="btn btn-ghost btn-sm" type="button">إعادة</button>
       </div>
-
-      <div class="grid grid-cols-2 gap-2 bg-gray-100 p-1.5 rounded-xl">
-        <button id="tabPaste" type="button" class="py-2.5 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-gray-900 shadow-sm">لصق نص الإجابة</button>
-        <button id="tabScanKey" type="button" class="py-2.5 rounded-lg text-xs sm:text-sm font-extrabold text-gray-600">تصوير / رفع صورة النموذج</button>
+      <div>
+        <h2 style="margin-bottom:6px">اللي اتقرأ من الورقة</h2>
+        <p class="sub" style="margin-bottom:8px">لو الموديل غلط في كلمة، صحّحها هنا والدرجة والعلامات بتتحدّث فوراً.</p>
+        <div id="rowsList"></div>
       </div>
+    </div>
+  </section>
 
-      <div id="viewPaste" class="space-y-3">
-        <textarea id="keyTextarea" rows="8" class="w-full rounded-xl border border-gray-300 p-3 text-xs sm:text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="1. depressing  1. مُحبِط / كئيب&#10;2. proposal  2. اقتراح..."></textarea>
-        <div class="flex gap-2">
-          <button id="btnParseKey" type="button" class="flex-1 py-3 rounded-xl bg-gray-900 text-white text-sm font-extrabold active:scale-98 transition">اعتماد القائمة المرجعية</button>
-          <button id="btnClearKey" type="button" class="px-4 py-3 rounded-xl bg-gray-100 text-gray-700 text-sm font-bold">مسح</button>
-        </div>
-      </div>
-
-      <div id="viewScanKey" class="hidden space-y-3">
-        <label class="block border-2 border-dashed border-gray-300 rounded-2xl p-5 text-center cursor-pointer hover:border-red-400 transition bg-gray-50">
-          <input id="keyImageInput" type="file" accept="image/*" capture="environment" class="hidden" />
-          <div class="text-2xl mb-1">📄</div>
-</div>
+  <section id="historyCard" class="card hidden no-print">
+    <div class="row" style="margin-bottom:8px">
+      <h2>السجل</h2>
+      <button id="btnCloseHistory" class="btn btn-ghost btn-sm" type="button">إغلاق</button>
+    </div>
+    <div id="historyList"></div>
+  </section>
 </main>
-<script>
-  const showToast = (msg) => {
-    const box = document.getElementById('toastBox');
+<script id="dg-engine">
+/* == DG-ENGINE-START == */
+(function (root) {
+  'use strict';
+
+  var PREP3_TEXT = [
+    'Prep "3" 1st Term Chapters 1-6',
+    '1. depressing  1. مُحبِط / كئيب',
+    '2. proposal  2. اقتراح',
+    '3. setbacks  3. عقبات',
+    '4. instead of  4. بدلاً من',
+    '5. trash  5. قمامة',
+    '6. bring together  6. يجمع',
+    '7. donations  7. تبرعات',
+    '8. seeds  8. بذور',
+    '9. worth 9. يستحق',
+    '10. deserve  10. يستحق',
+    '11. upset  11. منزعج',
+    '12. school playground  12. فناء المدرسة',
+    '13. empty 13. فارغ',
+    '14. council  14. مجلس',
+    '15. quit  15. يستسلم / ينسحب',
+    '16. suit  16. يناسب',
+    '17. soil  17. التربة',
+    '18. biology  18. علم الأحياء',
+    '19. bench  19. مقعد ثابت',
+    '20. initiative 20. مبادرة',
+    '21. climate 21. المناخ',
+    '22. motivated 22. متحمس – متحفز',
+    '23. concrete  23. خرسانة',
+    '24. recover  24. يتعافى',
+    '25. frustrated = disappointed  25. محبط/خائب الأمل'
+  ].join('\n');
+
+  // Lowercase, then drop spaces, hyphens, apostrophes and every other
+  // punctuation mark. Only letters and digits survive, so spacing and
+  // hyphens can never count as an error.
+  function normalize(value) {
+    var s = String(value == null ? '' : value).toLowerCase();
+    try { s = s.normalize('NFKC'); } catch (e) { /* old browsers */ }
+    return s.replace(/[^\p{L}\p{N}]+/gu, '');
+  }
+
+  // Optimal string alignment distance: insertion, deletion, substitution
+  // and transposition of two adjacent letters each cost one edit.
+  function osaDistance(a, b) {
+    a = String(a || ''); b = String(b || '');
+    var m = a.length, n = b.length;
+    if (!m) return n;
+    if (!n) return m;
+    var prev2 = [], prev = [], cur = [], i, j, cost;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur = [i];
+      for (j = 1; j <= n; j++) {
+        cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+        if (i > 1 && j > 1 && a.charAt(i - 1) === b.charAt(j - 2) && a.charAt(i - 2) === b.charAt(j - 1)) {
+          cur[j] = Math.min(cur[j], prev2[j - 2] + 1);
+        }
+      }
+      prev2 = prev; prev = cur;
+    }
+    return prev[n];
+  }
+
+  // points: 1 exact, 0.5 one edit in tri mode, 0 otherwise.
+  function judge(expected, actual, mode) {
+    var e = normalize(expected);
+    var a = normalize(actual);
+    if (!e) return { points: 0, verdict: 'nokey' };
+    if (!a) return { points: 0, verdict: 'blank' };
+    if (a === e) return { points: 1, verdict: 'correct' };
+    var dist = osaDistance(e, a);
+    if (dist === 1 && mode !== 'strict') return { points: 0.5, verdict: 'half', dist: dist };
+    return { points: 0, verdict: 'wrong', dist: dist };
+  }
+
+  function cleanWord(raw) {
+    var s = String(raw || '');
+    // cut the Arabic meaning column
+    var ar = s.search(/[\u0600-\u06FF]/);
+    if (ar >= 0) s = s.slice(0, ar);
+    // cut a synonym gloss: "frustrated = disappointed"
+    s = s.split('=')[0];
+    // cut the repeated row number from the printed column: "worth 9."
+    s = s.replace(/\s+\d{1,3}\s*[.)\-:]?\s*$/, '');
+    // cut anything after a wide gap (tab or 2+ spaces)
+    s = s.split(/\s{2,}|\t/)[0];
+    // trim stray marks
+    s = s.replace(/^[^\p{L}\p{N}]+/u, '').replace(/[^\p{L}\p{N}]+$/u, '');
+    return s.trim();
+  }
+
+  function parseKeyText(text) {
+    var lines = String(text == null ? '' : text).split(/\r?\n/);
+    var numbered = 0, i, m;
+    for (i = 0; i < lines.length; i++) {
+      if (/^\s*\d{1,3}\s*[.)\-:]/.test(lines[i])) numbered++;
+    }
+    var useNumbers = numbered >= 2;
+    var out = [], seen = {}, seq = 0;
+    for (i = 0; i < lines.length; i++) {
+      var raw = lines[i].trim();
+      if (!raw) continue;
+      var n = null, rest = raw;
+      m = raw.match(/^(\d{1,3})\s*[.)\-:]?\s+(.+)$/) || raw.match(/^(\d{1,3})\s*[.)\-:]\s*(.+)$/);
+      if (m) { n = parseInt(m[1], 10); rest = m[2]; }
+      else if (useNumbers) { continue; }
+      // unnumbered list: a line carrying digits is a header ("Chapters 1-6"), not a word
+      if (!useNumbers && /\d/.test(raw)) continue;
+      var word = cleanWord(rest);
+      if (!word) continue;
+      if (n === null || !isFinite(n)) { seq += 1; n = seq; } else { seq = n; }
+      if (seen[n]) continue;
+      seen[n] = true;
+      out.push({ n: n, word: word });
+    }
+    out.sort(function (a, b) { return a.n - b.n; });
+    return out;
+  }
+
+  function grade(keyEntries, rows, mode) {
+    var items = [], points = 0, i, j;
+    var list = rows || [];
+    for (i = 0; i < (keyEntries || []).length; i++) {
+      var k = keyEntries[i];
+      var hit = null;
+      for (j = 0; j < list.length; j++) {
+        if (Number(list[j].n) === Number(k.n)) { hit = list[j]; break; }
+      }
+      var actual = hit && hit.text != null ? String(hit.text) : '';
+      var r = judge(k.word, actual, mode);
+      points += r.points;
+      items.push({
+        n: k.n,
+        expected: k.word,
+        actual: actual,
+        points: r.points,
+        verdict: r.verdict,
+        dist: r.dist,
+        box: hit && hit.box ? hit.box : null,
+        read: !!(hit && hit.found !== false)
+      });
+    }
+    return { items: items, points: points, total: (keyEntries || []).length, mode: mode };
+  }
+
+  function formatScore(points) {
+    var p = Math.round(Number(points || 0) * 10) / 10;
+    return (p % 1 === 0) ? String(p) : p.toFixed(1);
+  }
+
+  root.DG = root.DG || {};
+  root.DG.engine = {
+    PREP3_TEXT: PREP3_TEXT,
+    normalize: normalize,
+    osaDistance: osaDistance,
+    judge: judge,
+    parseKeyText: parseKeyText,
+    grade: grade,
+    formatScore: formatScore
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+/* == DG-ENGINE-END == */
+</script>
+<script id="dg-app">
+(function () {
+  'use strict';
+  var E = window.DG.engine;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var LS = { key: 'dg_gemini_key', model: 'dg_model', history: 'dg_history', mode: 'dg_mode' };
+  var DEFAULT_MODEL = 'gemini-3.8-flash';
+  var MODEL_CHAIN = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'];
+  var RED = '#dc2626';
+  var MAX_EDGE = 1800;
+
+  var state = {
+    step: 1, mode: 'tri', keyEntries: [], sheet: null, imgEl: null,
+    rows: [], result: null, busy: false, lastError: null
+  };
+
+  /* ---------------- small helpers ---------------- */
+  function toast(msg, ms) {
+    var box = $('toastBox');
     if (!box) return;
     box.textContent = msg;
     box.classList.remove('hidden');
     clearTimeout(box._t);
-    box._t = setTimeout(() => box.classList.add('hidden'), 2500);
+    box._t = setTimeout(function () { box.classList.add('hidden'); }, ms || 2800);
+  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function firstNum(list) {
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      if (v === null || v === undefined || v === '') continue;
+      var n = Number(v);
+      if (isFinite(n)) return n;
+    }
+    return null;
+  }
+  function firstStr(list) {
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      if (typeof v === 'string' && v.trim()) return v;
+    }
+    return '';
+  }
+  function median(arr) {
+    if (!arr.length) return 0;
+    var s = arr.slice().sort(function (a, b) { return a - b; });
+    var m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  /* ---------------- settings ---------------- */
+  function getApiKey() {
+    try { return (localStorage.getItem(LS.key) || '').trim(); } catch (e) { return ''; }
+  }
+  function setApiKey(v) {
+    try {
+      if (v) localStorage.setItem(LS.key, v); else localStorage.removeItem(LS.key);
+    } catch (e) { toast('المتصفح مش سامح بالحفظ'); }
+    renderKeyStatus();
+    refreshButtons();
+  }
+  function getModel() {
+    try { return (localStorage.getItem(LS.model) || '').trim() || DEFAULT_MODEL; } catch (e) { return DEFAULT_MODEL; }
+  }
+  function modelChain() {
+    var custom = getModel();
+    var chain = [custom];
+    MODEL_CHAIN.forEach(function (m) { if (chain.indexOf(m) < 0) chain.push(m); });
+    return chain;
+  }
+  function renderKeyStatus() {
+    var has = !!getApiKey();
+    var badge = $('keyStatus');
+    badge.textContent = has ? 'مفتاح محفوظ ✓' : 'مفيش مفتاح';
+    badge.className = 'badge ' + (has ? 'ok' : 'none');
+    var banner = $('noKeyBanner');
+    if (banner) banner.classList.toggle('hidden', has);
+    var input = $('keyInput');
+    if (input && document.activeElement !== input) input.value = has ? '' : '';
+    if (input) input.placeholder = has ? 'المفتاح محفوظ — ألصق مفتاح جديد لو عايز تغيّره' : 'ألصق مفتاح Gemini هنا (AIza...)';
+  }
+
+  /* ---------------- steps + mode ---------------- */
+  function setStep(n) {
+    state.step = n;
+    [1, 2, 3].forEach(function (i) {
+      var p = $('panel-' + i);
+      if (p) p.classList.toggle('hidden', i !== n);
+    });
+    document.querySelectorAll('.step-btn').forEach(function (b) {
+      b.classList.toggle('on', Number(b.getAttribute('data-step')) === n);
+    });
+    if (n === 3) {
+      $('resultEmpty').classList.toggle('hidden', !!state.result);
+      $('resultBody').classList.toggle('hidden', !state.result);
+      if (state.result) { renderScore(); drawSheet(); }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function setMode(m) {
+    state.mode = m === 'strict' ? 'strict' : 'tri';
+    try { localStorage.setItem(LS.mode, state.mode); } catch (e) {}
+    document.querySelectorAll('[data-mode]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-mode') === state.mode);
+    });
+    if (state.result) recompute();
+  }
+
+  /* ---------------- answer key ---------------- */
+  function loadPreset() {
+    $('keyTextarea').value = E.PREP3_TEXT;
+    parseKey();
+  }
+  function parseKey(silent) {
+    var text = ($('keyTextarea') && $('keyTextarea').value) || '';
+    var entries = E.parseKeyText(text);
+    state.keyEntries = entries;
+    renderKeySummary();
+    refreshButtons();
+    if (!silent) {
+      if (!entries.length) toast('مفيش كلمات في النص ده');
+      else toast('اتعتمدت ' + entries.length + ' كلمة');
+    }
+    return entries;
+  }
+  function renderKeySummary() {
+    var wrap = $('keySummary'), chips = $('keyChips'), txt = $('keySummaryText');
+    if (!state.keyEntries.length) { wrap.classList.add('hidden'); chips.innerHTML = ''; return; }
+    wrap.classList.remove('hidden');
+    txt.textContent = 'القائمة المرجعية: ' + state.keyEntries.length + ' كلمة — الدرجة من ' + state.keyEntries.length;
+    chips.innerHTML = '';
+    state.keyEntries.forEach(function (k) {
+      var c = document.createElement('span');
+      c.className = 'kchip';
+      var b = document.createElement('b');
+      b.textContent = k.n;
+      c.appendChild(b);
+      c.appendChild(document.createTextNode(k.word));
+      chips.appendChild(c);
+    });
+  }
+
+  /* ---------------- images ---------------- */
+  function fileToImage(file, maxDim) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var iw = img.naturalWidth || img.width;
+          var ih = img.naturalHeight || img.height;
+          if (!iw || !ih) throw new Error('bad image');
+          var scale = Math.min(1, maxDim / Math.max(iw, ih));
+          var w = Math.max(1, Math.round(iw * scale));
+          var h = Math.max(1, Math.round(ih * scale));
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          var dataUrl = c.toDataURL('image/jpeg', 0.9);
+          var el = new Image();
+          el.onload = function () { URL.revokeObjectURL(url); resolve({ dataUrl: dataUrl, w: w, h: h, el: el }); };
+          el.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image load failed')); };
+          el.src = dataUrl;
+        } catch (err) { URL.revokeObjectURL(url); reject(err); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image load failed')); };
+      img.src = url;
+    });
+  }
+
+  function dataUrlToImage(dataUrl) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('image load failed')); };
+      img.src = dataUrl;
+    });
+  }
+
+  function applySheet(dataUrl, w, h, el) {
+    state.sheet = { dataUrl: dataUrl, w: w, h: h };
+    state.imgEl = el;
+    state.rows = [];
+    state.result = null;
+    $('sheetPreview').src = dataUrl;
+    $('sheetPreviewWrap').classList.remove('hidden');
+    $('sheetMeta').textContent = w + '×' + h;
+    $('sheetDrop').classList.add('hidden');
+    refreshButtons();
+  }
+
+  function handleSheetFile(file) {
+    if (!file) return;
+    setStatus('بجهّز الصورة...');
+    fileToImage(file, MAX_EDGE).then(function (img) {
+      applySheet(img.dataUrl, img.w, img.h, img.el);
+      setStatus('');
+      toast('الصورة جاهزة — اضغط ابدأ التصحيح');
+    }).catch(function () {
+      setStatus('');
+      toast('مش قادر أفتح الصورة دي');
+    });
+  }
+
+  function setStatus(html) {
+    var el = $('gradeStatus');
+    if (el) el.innerHTML = html || '';
+  }
+
+  /* ---------------- Gemini ---------------- */
+  function b64(dataUrl) {
+    var i = String(dataUrl || '').indexOf(',');
+    return i >= 0 ? String(dataUrl).slice(i + 1) : String(dataUrl || '');
+  }
+  function buildBody(promptText, dataUrl) {
+    return {
+      contents: [{
+        role: 'user',
+        parts: [
+          { text: promptText },
+          { inlineData: { mimeType: 'image/jpeg', data: b64(dataUrl) } }
+        ]
+      }],
+      generationConfig: { temperature: 0, maxOutputTokens: 8192, responseMimeType: 'application/json' }
+    };
+  }
+  function relaxBody(body) {
+    var copy = JSON.parse(JSON.stringify(body));
+    if (copy.generationConfig) delete copy.generationConfig.responseMimeType;
+    return copy;
+  }
+  function isConfigError(err) {
+    return !!(err && err.status === 400 && /responseMimeType|response_mime_type|generationConfig|Unknown name|Invalid JSON payload/i.test(String(err.message || '')));
+  }
+
+  function extractText(data) {
+    var cand = data && data.candidates && data.candidates[0];
+    if (cand && cand.finishReason === 'MAX_TOKENS' && !(cand.content && cand.content.parts)) {
+      var cut = new Error('الرد اتقطع قبل ما يخلص. جرّب تاني.');
+      cut.kind = 'empty';
+      throw cut;
+    }
+    if (!cand) {
+      var blocked = data && data.promptFeedback && data.promptFeedback.blockReason;
+      var err = new Error(blocked ? ('الطلب اترفض: ' + blocked) : 'رد فاضي من الموديل');
+      err.kind = 'empty';
+      throw err;
+    }
+    var parts = (cand.content && cand.content.parts) || [];
+    var out = '';
+    parts.forEach(function (p) { if (p && typeof p.text === 'string' && !p.thought) out += p.text; });
+    if (!out.trim()) parts.forEach(function (p) { if (p && typeof p.text === 'string') out += p.text; });
+    return out;
+  }
+  function parseJsonLoose(text) {
+    var s = String(text || '').trim();
+    s = s.replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+    var a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a >= 0 && b > a) s = s.slice(a, b + 1);
+    if (!s) throw new Error('مفيش JSON في الرد');
+    return JSON.parse(s);
+  }
+
+  function postOnce(model, body, apiKey) {
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 120000) : null;
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify(body),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) {
+      if (timer) clearTimeout(timer);
+      return res.text().then(function (raw) {
+        var data = null;
+        try { data = JSON.parse(raw); } catch (e) { data = null; }
+        if (res.ok) return data;
+        var msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+        var err = new Error(msg);
+        err.status = res.status;
+        err.detail = String(raw).slice(0, 300);
+        err.model = model;
+        if (res.status === 404 || res.status === 429 ||
+            (res.status === 400 && /model|not found|not supported|unsupported/i.test(msg))) {
+          err.tryNextModel = true;
+        }
+        throw err;
+      });
+    }, function (e) {
+      if (timer) clearTimeout(timer);
+      var err = new Error('fetch');
+      err.kind = e && e.name === 'AbortError' ? 'timeout' : 'network';
+      throw err;
+    });
+  }
+
+  function callModel(body) {
+    var apiKey = getApiKey();
+    if (!apiKey) {
+      var e = new Error('nokey'); e.kind = 'nokey'; return Promise.reject(e);
+    }
+    var chain = modelChain();
+    var i = 0;
+    function next() {
+      if (i >= chain.length) return Promise.reject(state.lastError || new Error('all models failed'));
+      var model = chain[i++];
+      return postOnce(model, body, apiKey).catch(function (err) {
+        state.lastError = err;
+        if (isConfigError(err)) return postOnce(model, relaxBody(body), apiKey);
+        if (err && err.tryNextModel) return next();
+        throw err;
+      });
+    }
+    return next();
+  }
+
+  function errorMessage(err) {
+    if (!err) return 'حصل خطأ غير معروف';
+    if (err.kind === 'nokey') return 'مفيش مفتاح Gemini محفوظ. افتح «الإعدادات» وألصقه.';
+    if (err.kind === 'timeout') return 'الخدمة اتأخرت في الرد. جرّب تاني.';
+    if (err.kind === 'network') return 'مش قادر أوصل لجوجل. اتأكد من الإنترنت وجرب تاني.';
+    if (err.kind === 'empty') return err.message;
+    var m = String(err.message || '');
+    if (err.status === 400 && /API key not valid|invalid/i.test(m)) return 'المفتاح مش صحيح. راجع المفتاح في الإعدادات.';
+    if (err.status === 401) return 'المفتاح لسه بيتفعّل أو مش مقبول. لو لسه طالعه حالاً، استنى دقيقة وجرب تاني.';
+    if (err.status === 403) return 'المفتاح مش مسموح له بالخدمة دي، أو الـ API مش مفعّل.';
+    if (err.status === 429) return 'تجاوزت حد الاستخدام المجاني. استنى شوية وجرب تاني.';
+    if (err.status >= 500) return 'خدمة جوجل مشغولة دلوقتي. جرّب بعد دقيقة.';
+    if (err instanceof SyntaxError) return 'الرد مش JSON صالح. جرّب تصوّر الورقة تاني بإضاءة أحسن.';
+    return m || 'حصل خطأ';
+  }
+
+  var SHEET_PROMPT = [
+    'You are reading a photographed dictation answer sheet from an English class.',
+    'The sheet is a printed table with numbered rows 1 to {{COUNT}}. In each row an Arabic meaning is printed in one column and the student has handwritten an English word in the other column.',
+    '',
+    'Task: transcribe ONLY what the student wrote by hand, row by row.',
+    '- Write exactly the letters the student wrote. Do NOT correct the spelling. Do NOT write the word you think was intended. Do NOT translate.',
+    '- If the row is empty, or the answer is scribbled out, crossed out or erased, use an empty string "".',
+    '- If the student wrote two words, keep both separated by one space.',
+    '- Include a row for every numbered row you can see, even the empty ones.',
+    '- box: the bounding box of that row in the image, as fractions of the image width and height: [x, y, w, h], where x and y are the top-left corner of the row band. All four values are between 0 and 1.',
+    '',
+    'Return only this JSON and nothing else, no markdown:',
+    '{"rows":[{"n":1,"text":"","box":[0,0,0,0]}]}'
+  ].join('\n');
+
+  var KEY_PROMPT = [
+    'This is a photo of an English dictation answer key: a printed numbered list of English words, one per row, with Arabic meanings beside them.',
+    'Transcribe the printed ENGLISH word of every numbered row, in row order.',
+    'Return only this JSON and nothing else, no markdown:',
+    '{"rows":[{"n":1,"word":"depressing"}]}'
+  ].join('\n');
+
+  /* ---------------- reading the sheet ---------------- */
+  // Ways a vision model says "there is nothing written here". A word that is
+  // itself in the answer key is never treated as one of these, so a class whose
+  // word 13 is "empty" is graded normally.
+  var NO_ANSWER = ['', '-', '--', '—', '–', '...', '…', '(empty)', '(blank)', '(no answer)',
+    'crossed', 'crossed out', 'crossed-out', 'x', 'xx', 'n/a', 'فارغ', 'فاضية', 'لا شيء',
+    'مشطوبة', 'مشطوب', 'لا اجابة', 'لا إجابة'];
+
+  function noAnswerSet() {
+    var keyed = {};
+    (state.keyEntries || []).forEach(function (k) { keyed[E.normalize(k.word)] = 1; });
+    return NO_ANSWER.filter(function (s) { return !keyed[E.normalize(s)]; });
+  }
+
+  function cleanReading(text, sentinels) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    s = s.replace(/^["'«»“”]+|["'«»“”]+$/g, '').trim();
+    s = s.replace(/[.,;:]+$/, '').trim();
+    if ((sentinels || NO_ANSWER).indexOf(s.toLowerCase()) >= 0) return '';
+    return s;
+  }
+
+  function normBox(box, sheet) {
+    if (!box) return null;
+    var arr = null;
+    if (Array.isArray(box)) arr = box.slice(0, 4).map(Number);
+    else if (typeof box === 'object') {
+      var x = Number(box.x != null ? box.x : box.left);
+      var y = Number(box.y != null ? box.y : box.top);
+      var w = Number(box.w != null ? box.w : box.width);
+      var h = Number(box.h != null ? box.h : box.height);
+      arr = [x, y, w, h];
+    }
+    if (!arr || arr.length < 4) return null;
+    for (var i = 0; i < 4; i++) if (!isFinite(arr[i])) return null;
+    var max = Math.max.apply(null, arr);
+    if (max > 1.5) {
+      if (max <= 100) arr = arr.map(function (v) { return v / 100; });
+      else {
+        var W = (sheet && sheet.w) || 1, H = (sheet && sheet.h) || 1;
+        arr = [arr[0] / W, arr[1] / H, arr[2] / W, arr[3] / H];
+      }
+    }
+    var x0 = clamp(arr[0], 0, 1), y0 = clamp(arr[1], 0, 1);
+    var w0 = clamp(arr[2], 0, 1 - x0), h0 = clamp(arr[3], 0, 1 - y0);
+    if (w0 <= 0.001 || h0 <= 0.001) return null;
+    return [x0, y0, w0, h0];
+  }
+
+  function normRow(r, idx, sentinels) {
+    if (!r || typeof r !== 'object') return null;
+    var n = firstNum([r.n, r.number, r.row, r.no, r.num, r.index]);
+    if (n == null) n = idx + 1;
+    var text = cleanReading(firstStr([r.text, r.answer, r.value, r.handwriting, r.reading, r.word, r.content]), sentinels);
+    var box = normBox(r.box || r.bbox || r.bounding_box || r.bounds || r.rect || r.region, state.sheet);
+    return { n: n, text: text, box: box };
+  }
+
+  function fixCornerBoxes(rows) {
+    var withBox = rows.filter(function (r) { return r.box; });
+    if (withBox.length < 3) return rows;
+    var cornerish = withBox.filter(function (r) { return r.box[0] + r.box[2] > 1.02 || r.box[1] + r.box[3] > 1.02; });
+    if (cornerish.length <= withBox.length / 2) return rows;
+    rows.forEach(function (r) {
+      if (!r.box) return;
+      var b = r.box;
+      r.box = [b[0], b[1], clamp(b[2] - b[0], 0.001, 1), clamp(b[3] - b[1], 0.001, 1)];
+    });
+    return rows;
+  }
+
+  function readSheet() {
+    var count = state.keyEntries.length || 25;
+    var prompt = SHEET_PROMPT.replace('{{COUNT}}', String(count));
+    return callModel(buildBody(prompt, state.sheet.dataUrl)).then(function (data) {
+      var obj = parseJsonLoose(extractText(data));
+      var list = Array.isArray(obj) ? obj
+        : (obj.rows || obj.items || obj.answers || obj.data || obj.result || []);
+      if (!Array.isArray(list)) throw new Error('الرد مش فيه صفوف');
+      var sentinels = noAnswerSet();
+      var rows = list.map(function (r, i) { return normRow(r, i, sentinels); }).filter(Boolean);
+      fixCornerBoxes(rows);
+      // de-duplicate row numbers, keep first
+      var seen = {}, out = [];
+      rows.forEach(function (r) { if (!seen[r.n]) { seen[r.n] = 1; out.push(r); } });
+      out.sort(function (a, b) { return a.n - b.n; });
+      return out;
+    });
+  }
+
+  /* ---------------- grading ---------------- */
+  function recompute() {
+    if (!state.keyEntries.length) return null;
+    state.result = E.grade(state.keyEntries, state.rows, state.mode);
+    renderScore();
+    renderRows();
+    drawSheet();
+    return state.result;
+  }
+
+  function setRowText(n, text) {
+    var hit = null;
+    for (var i = 0; i < state.rows.length; i++) if (Number(state.rows[i].n) === Number(n)) { hit = state.rows[i]; break; }
+    if (!hit) { hit = { n: Number(n), text: '', box: null }; state.rows.push(hit); }
+    hit.text = text;
+    hit.manual = true;
+  }
+
+  function startGrading() {
+    if (state.busy) return Promise.resolve();
+    if (!state.keyEntries.length) { setStep(1); toast('اعتمد القائمة المرجعية الأول'); return Promise.resolve(); }
+    if (!state.sheet) { setStep(2); toast('صوّر الورقة الأول'); return Promise.resolve(); }
+    if (!getApiKey()) {
+      $('settingsCard').classList.remove('hidden');
+      $('settingsCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      toast('محتاج مفتاح Gemini الأول');
+      return Promise.resolve();
+    }
+    state.busy = true;
+    refreshButtons();
+    setStatus('<span class="spinner"></span> بيقرا الورقة...');
+    return readSheet().then(function (rows) {
+      if (!rows.length) throw new Error('الورقة مفيهاش صفوف واضحة');
+      state.rows = rows;
+      recompute();
+      setStep(3);
+      pushHistory(state.result);
+      var read = rows.filter(function (r) { return r.text; }).length;
+      setStatus('اتقرأ ' + rows.length + ' صف، منهم ' + read + ' فيه إجابة. راجع اللي تحت.');
+    }).catch(function (err) {
+      state.lastError = err;
+      setStatus('');
+      toast(errorMessage(err), 5000);
+    }).then(function () {
+      state.busy = false;
+      refreshButtons();
+    });
+  }
+
+  function refreshButtons() {
+    var btn = $('btnGrade');
+    if (!btn) return;
+    btn.disabled = state.busy || !state.sheet || !state.keyEntries.length || !getApiKey();
+  }
+
+  /* ---------------- result UI ---------------- */
+  function badgeClass(v) {
+    return v === 'correct' ? 'ok' : v === 'half' ? 'half' : (v === 'blank' || v === 'nokey') ? 'none' : 'bad';
+  }
+  function badgeText(v) {
+    return v === 'correct' ? '✓' : v === 'half' ? '½' : v === 'blank' ? 'فاضي' : '✗';
+  }
+
+  function renderScore() {
+    var r = state.result;
+    if (!r) return;
+    $('scoreNum').innerHTML = E.formatScore(r.points) + ' <small>/ ' + r.total + '</small>';
+    var c = { correct: 0, half: 0, wrong: 0 };
+    r.items.forEach(function (it) {
+      if (it.verdict === 'correct') c.correct++;
+      else if (it.verdict === 'half') c.half++;
+      else c.wrong++;
+    });
+    $('scoreBreak').innerHTML =
+      '<span>صح <b>' + c.correct + '</b></span>' +
+      '<span>نص <b>' + c.half + '</b></span>' +
+      '<span>غلط <b>' + c.wrong + '</b></span>' +
+      '<span>الوضع <b>' + (r.mode === 'strict' ? 'صارم' : 'ثلاثي') + '</b></span>';
+  }
+
+  function renderRows() {
+    var list = $('rowsList');
+    if (!list || !state.result) return;
+    list.innerHTML = '';
+    state.result.items.forEach(function (it) {
+      var row = document.createElement('div');
+      row.className = 'rowitem';
+
+      var num = document.createElement('div');
+      num.className = 'rownum';
+      num.textContent = it.n;
+
+      var main = document.createElement('div');
+      main.className = 'rowmain';
+      var exp = document.createElement('div');
+      exp.className = 'rowexp';
+      exp.textContent = 'الصح: ' + it.expected;
+      var inp = document.createElement('input');
+      inp.className = 'rowin' + (it.actual ? '' : ' empty');
+      inp.value = it.actual;
+      inp.placeholder = it.read ? '(فاضي)' : '(الصف مش مقروء)';
+      inp.setAttribute('dir', 'ltr');
+      inp.setAttribute('spellcheck', 'false');
+      inp.setAttribute('autocomplete', 'off');
+      inp.dataset.n = it.n;
+      main.appendChild(exp);
+      main.appendChild(inp);
+
+      var badge = document.createElement('span');
+      badge.className = 'badge ' + badgeClass(it.verdict);
+      badge.textContent = badgeText(it.verdict);
+
+      inp.addEventListener('input', function () {
+        setRowText(it.n, inp.value);
+        state.result = E.grade(state.keyEntries, state.rows, state.mode);
+        var fresh = null;
+        state.result.items.forEach(function (x) { if (x.n === it.n) fresh = x; });
+        badge.className = 'badge ' + badgeClass(fresh.verdict);
+        badge.textContent = badgeText(fresh.verdict);
+        inp.classList.toggle('empty', !inp.value.trim());
+        renderScore();
+        drawSheet();
+      });
+
+      row.appendChild(num);
+      row.appendChild(main);
+      row.appendChild(badge);
+      list.appendChild(row);
+    });
+  }
+
+  /* ---------------- canvas ---------------- */
+  function roundRect(ctx, x, y, w, h, r) {
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); return; }
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawSheet() {
+    var canvas = $('gradeCanvas');
+    var img = state.imgEl;
+    if (!canvas || !img || !state.result) return;
+    var iw = img.naturalWidth || img.width;
+    var ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return;
+    var W = Math.min(1800, iw);
+    var H = Math.round(ih * W / iw);
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(img, 0, 0, W, H);
+
+    var boxes = [];
+    state.result.items.forEach(function (it) {
+      if (it.box) boxes.push({ x: it.box[0] * W, y: it.box[1] * H, w: it.box[2] * W, h: it.box[3] * H });
+    });
+    var tableLeft = boxes.length ? Math.min.apply(null, boxes.map(function (b) { return b.x; })) : W * 0.18;
+    var rowH = boxes.length ? median(boxes.map(function (b) { return b.h; })) : H * 0.03;
+    var s = clamp(rowH * 0.55, 10, W * 0.035);
+    var lineW = Math.max(2.4, s * 0.17);
+    var markX = tableLeft - s * 0.95;
+    if (markX < W * 0.025) markX = W * 0.025;
+
+    function haloStroke() {
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(255,255,255,.93)';
+      ctx.lineWidth = lineW * 2.8;
+      ctx.stroke();
+      ctx.strokeStyle = RED;
+      ctx.lineWidth = lineW;
+      ctx.stroke();
+    }
+
+    state.result.items.forEach(function (it) {
+      if (!it.box) return;
+      var cx = markX + s * 0.45;
+      var cy = it.box[1] * H + it.box[3] * H / 2;
+      if (it.verdict === 'correct') {
+        ctx.beginPath();
+        ctx.moveTo(cx - s * 0.42, cy + s * 0.02);
+        ctx.lineTo(cx - s * 0.1, cy + s * 0.36);
+        ctx.lineTo(cx + s * 0.52, cy - s * 0.46);
+        haloStroke();
+      } else if (it.verdict === 'half') {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '800 ' + Math.round(s * 1.25) + 'px Cairo, Arial, sans-serif';
+        ctx.lineWidth = lineW * 2.4;
+        ctx.strokeStyle = 'rgba(255,255,255,.93)';
+        ctx.strokeText('½', cx, cy);
+        ctx.fillStyle = RED;
+        ctx.fillText('½', cx, cy);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(cx - s * 0.33, cy - s * 0.33);
+        ctx.lineTo(cx + s * 0.33, cy + s * 0.33);
+        ctx.moveTo(cx + s * 0.33, cy - s * 0.33);
+        ctx.lineTo(cx - s * 0.33, cy + s * 0.33);
+        haloStroke();
+      }
+    });
+
+    // score, top-left of the photo
+    var txt = E.formatScore(state.result.points) + ' / ' + state.result.total;
+    var fs = Math.round(clamp(W * 0.048, 16, 64));
+    ctx.direction = 'ltr';
+    ctx.font = '800 ' + fs + 'px Cairo, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var tw = ctx.measureText(txt).width;
+    var pad = fs * 0.5;
+    var bw = tw + pad * 2, bh = fs * 1.6;
+    var bx = Math.round(W * 0.02), by = Math.round(W * 0.02);
+    roundRect(ctx, bx, by, bw, bh, Math.min(14, fs * 0.35));
+    ctx.fillStyle = 'rgba(255,255,255,.95)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(220,38,38,.4)';
+    ctx.lineWidth = Math.max(1.2, fs * 0.05);
+    ctx.stroke();
+    ctx.fillStyle = RED;
+    ctx.fillText(txt, bx + bw / 2, by + bh / 2 + fs * 0.03);
+  }
+
+  /* ---------------- save / share ---------------- */
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+  function downloadBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  function saveImage() {
+    var canvas = $('gradeCanvas');
+    if (!canvas || !state.result) return;
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast('مش قادر أحفظ الصورة'); return; }
+      downloadBlob(blob, 'تصحيح-' + stamp() + '.png');
+      toast('اتحفظت الصورة');
+    }, 'image/png');
+  }
+  function shareImage() {
+    var canvas = $('gradeCanvas');
+    if (!canvas || !state.result) return;
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast('مش قادر أجهّز الصورة'); return; }
+      var file = null;
+      try { file = new File([blob], 'تصحيح-' + stamp() + '.png', { type: 'image/png' }); } catch (e) { file = null; }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'تصحيح التسميع' }).catch(function () {});
+      } else {
+        downloadBlob(blob, 'تصحيح-' + stamp() + '.png');
+        toast('المشاركة مش متاحة هنا — الصورة اتحفظت');
+      }
+    }, 'image/png');
+  }
+
+  /* ---------------- history ---------------- */
+  function readHistory() {
+    try { return JSON.parse(localStorage.getItem(LS.history) || '[]') || []; } catch (e) { return []; }
+  }
+  function pushHistory(res) {
+    if (!res) return;
+    var h = readHistory();
+    h.unshift({ t: Date.now(), p: res.points, n: res.total, mode: res.mode });
+    h = h.slice(0, 30);
+    try { localStorage.setItem(LS.history, JSON.stringify(h)); } catch (e) {}
+    renderHistory();
+  }
+  function renderHistory() {
+    var h = readHistory();
+    var c = $('historyCount');
+    if (c) c.textContent = h.length;
+    var list = $('historyList');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!h.length) {
+      list.innerHTML = '<p class="sub">لسه مفيش تصحيح محفوظ.</p>';
+      return;
+    }
+    h.forEach(function (item) {
+      var d = new Date(item.t);
+      var row = document.createElement('div');
+      row.className = 'histitem';
+      var left = document.createElement('span');
+      left.className = 'sub';
+      left.textContent = d.toLocaleDateString('ar-EG') + ' — ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' — ' + (item.mode === 'strict' ? 'صارم' : 'ثلاثي');
+      var right = document.createElement('b');
+      right.textContent = E.formatScore(item.p) + ' / ' + item.n;
+      row.appendChild(left);
+      row.appendChild(right);
+      list.appendChild(row);
+    });
+  }
+
+  /* ---------------- wiring ---------------- */
+  function init() {
+    try {
+      var savedMode = localStorage.getItem(LS.mode);
+      state.mode = savedMode === 'strict' ? 'strict' : 'tri';
+    } catch (e) { state.mode = 'tri'; }
+
+    $('modelInput').value = getModel();
+    renderKeyStatus();
+    renderHistory();
+
+    document.querySelectorAll('[data-mode]').forEach(function (b) {
+      b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); });
+    });
+    document.querySelectorAll('.step-btn').forEach(function (b) {
+      b.addEventListener('click', function () { setStep(Number(b.getAttribute('data-step'))); });
+    });
+
+    $('btnSettings').addEventListener('click', function () {
+      var card = $('settingsCard');
+      card.classList.toggle('hidden');
+      $('btnSettings').classList.toggle('on', !card.classList.contains('hidden'));
+      if (!card.classList.contains('hidden')) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('btnSaveKey').addEventListener('click', function () {
+      var v = ($('keyInput').value || '').trim();
+      if (!v) { toast('ألصق المفتاح الأول'); return; }
+      setApiKey(v);
+      $('keyInput').value = '';
+      toast('اتحفظ المفتاح على الجهاز ده ✓');
+    });
+    $('btnClearKeyStore').addEventListener('click', function () {
+      setApiKey('');
+      toast('اتمسح المفتاح');
+    });
+    $('modelInput').addEventListener('change', function () {
+      var v = ($('modelInput').value || '').trim();
+      try { v ? localStorage.setItem(LS.model, v) : localStorage.removeItem(LS.model); } catch (e) {}
+      $('modelInput').value = getModel();
+      toast('الموديل: ' + getModel());
+    });
+
+    $('btnLoadPrep3').addEventListener('click', loadPreset);
+    $('btnParseKey').addEventListener('click', function () { parseKey(); });
+    $('btnClearKey').addEventListener('click', function () {
+      $('keyTextarea').value = '';
+      state.keyEntries = [];
+      renderKeySummary();
+      refreshButtons();
+      toast('اتمسح');
+    });
+
+    $('tabPaste').addEventListener('click', function () {
+      $('tabPaste').classList.add('on');
+      $('tabScanKey').classList.remove('on');
+      $('viewPaste').classList.remove('hidden');
+      $('viewScanKey').classList.add('hidden');
+    });
+    $('tabScanKey').addEventListener('click', function () {
+      $('tabScanKey').classList.add('on');
+      $('tabPaste').classList.remove('on');
+      $('viewScanKey').classList.remove('hidden');
+      $('viewPaste').classList.add('hidden');
+      if (!getApiKey()) $('keyScanStatus').textContent = 'محتاج مفتاح Gemini الأول من «الإعدادات».';
+    });
+
+    $('keyImageInput').addEventListener('change', function (ev) {
+      var f = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      if (!f) return;
+      if (!getApiKey()) { $('keyScanStatus').textContent = 'محتاج مفتاح Gemini الأول من «الإعدادات».'; return; }
+      $('keyScanStatus').innerHTML = '<span class="spinner"></span> بيقرا النموذج...';
+      fileToImage(f, 1600).then(function (img) {
+        return callModel(buildBody(KEY_PROMPT, img.dataUrl)).then(function (data) {
+          var obj = parseJsonLoose(extractText(data));
+          var list = Array.isArray(obj) ? obj : (obj.rows || obj.words || obj.items || []);
+          if (!Array.isArray(list)) throw new Error('الرد مش فيه كلمات');
+          var lines = [];
+          list.forEach(function (r, i) {
+            if (typeof r === 'string') { lines.push((i + 1) + '. ' + r); return; }
+            var n = firstNum([r.n, r.number, r.row, r.no]) || (i + 1);
+            var w = firstStr([r.word, r.text, r.answer, r.value]);
+            if (w) lines.push(n + '. ' + w);
+          });
+          if (!lines.length) throw new Error('مفيش كلمات واضحة في الصورة');
+          $('keyTextarea').value = lines.join('\n');
+          $('tabPaste').click();
+          parseKey();
+          $('keyScanStatus').textContent = 'اتقرأ ' + lines.length + ' كلمة. راجعها فوق قبل ما تعتمدها.';
+        });
+      }).catch(function (err) {
+        $('keyScanStatus').textContent = errorMessage(err);
+      });
+    });
+
+    $('sheetInput').addEventListener('change', function (ev) {
+      var f = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      handleSheetFile(f);
+    });
+    $('btnReshoot').addEventListener('click', function () {
+      $('sheetPreviewWrap').classList.add('hidden');
+      $('sheetDrop').classList.remove('hidden');
+      state.sheet = null; state.imgEl = null; state.rows = []; state.result = null;
+      refreshButtons();
+    });
+    $('btnGrade').addEventListener('click', function () { startGrading(); });
+    $('btnBackToShot').addEventListener('click', function () { setStep(2); });
+    $('btnSaveImg').addEventListener('click', saveImage);
+    $('btnShareImg').addEventListener('click', shareImage);
+
+    $('btnHistoryToggle').addEventListener('click', function () {
+      var card = $('historyCard');
+      card.classList.toggle('hidden');
+      if (!card.classList.contains('hidden')) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('btnCloseHistory').addEventListener('click', function () { $('historyCard').classList.add('hidden'); });
+
+    setMode(state.mode);
+    setStep(1);
+    refreshButtons();
+  }
+
+  // hooks for the offline test harness
+  window.DG.app = {
+    state: state,
+    setStep: setStep,
+    setMode: setMode,
+    loadPreset: loadPreset,
+    parseKey: parseKey,
+    recompute: recompute,
+    startGrading: startGrading,
+    saveApiKey: setApiKey,
+    getApiKey: getApiKey,
+    readSheet: readSheet,
+    errorMessage: errorMessage,
+    setSheetFromDataUrl: function (dataUrl) {
+      return dataUrlToImage(dataUrl).then(function (el) {
+        applySheet(dataUrl, el.naturalWidth, el.naturalHeight, el);
+        return { w: el.naturalWidth, h: el.naturalHeight };
+      });
+    }
   };
 
-  document.getElementById('btnDemo')?.addEventListener('click', () => {
-    const area = document.getElementById('keyTextarea');
-    if (area) {
-      area.value = '1. depressing\n2. predict\n3. confident';
-      showToast('تم تحميل نموذج تجريبي');
-    }
-  });
-
-  document.getElementById('btnParseKey')?.addEventListener('click', () => {
-    const text = document.getElementById('keyTextarea')?.value.trim();
-    showToast(text ? 'تم اعتماد القائمة المرجعية' : 'أدخل نصاً أولاً');
-  });
-
-  document.getElementById('btnClearKey')?.addEventListener('click', () => {
-    const area = document.getElementById('keyTextarea');
-    if (area) {
-      area.value = '';
-      showToast('تم المسح');
-    }
-  });
-
-  document.getElementById('btnHistoryToggle')?.addEventListener('click', () => {
-    showToast('السجل جاهز للعرض');
-  });
-
-  document.querySelectorAll('.step-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const step = btn.getAttribute('data-step');
-      document.querySelectorAll('.step-btn').forEach((b) => {
-        b.classList.remove('bg-red-600', 'text-white');
-        b.classList.add('text-gray-600');
-      });
-      btn.classList.remove('text-gray-600');
-      btn.classList.add('bg-red-600', 'text-white');
-      showToast('الخطوة ' + step);
-    });
-  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
 </script>
 </body>
 </html>
