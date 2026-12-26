@@ -110,5 +110,53 @@
           <div class="text-2xl mb-1">📄</div>
 </div>
 </main>
+<script>
+  const showToast = (msg) => {
+    const box = document.getElementById('toastBox');
+    if (!box) return;
+    box.textContent = msg;
+    box.classList.remove('hidden');
+    clearTimeout(box._t);
+    box._t = setTimeout(() => box.classList.add('hidden'), 2500);
+  };
+
+  document.getElementById('btnDemo')?.addEventListener('click', () => {
+    const area = document.getElementById('keyTextarea');
+    if (area) {
+      area.value = '1. depressing\n2. predict\n3. confident';
+      showToast('تم تحميل نموذج تجريبي');
+    }
+  });
+
+  document.getElementById('btnParseKey')?.addEventListener('click', () => {
+    const text = document.getElementById('keyTextarea')?.value.trim();
+    showToast(text ? 'تم اعتماد القائمة المرجعية' : 'أدخل نصاً أولاً');
+  });
+
+  document.getElementById('btnClearKey')?.addEventListener('click', () => {
+    const area = document.getElementById('keyTextarea');
+    if (area) {
+      area.value = '';
+      showToast('تم المسح');
+    }
+  });
+
+  document.getElementById('btnHistoryToggle')?.addEventListener('click', () => {
+    showToast('السجل جاهز للعرض');
+  });
+
+  document.querySelectorAll('.step-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const step = btn.getAttribute('data-step');
+      document.querySelectorAll('.step-btn').forEach((b) => {
+        b.classList.remove('bg-red-600', 'text-white');
+        b.classList.add('text-gray-600');
+      });
+      btn.classList.remove('text-gray-600');
+      btn.classList.add('bg-red-600', 'text-white');
+      showToast('الخطوة ' + step);
+    });
+  });
+</script>
 </body>
 </html>
