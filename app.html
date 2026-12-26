@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مُصحّح التسميع</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #f4f5f7;
+      color: #111827;
+      overflow-x: hidden;
+    }
+    .sheet-canvas-wrap {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #1f2937;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+    }
+    canvas#gradeCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: pan-y;
+    }
+    :root { color-scheme: light; }
+    .hidden { display: none; }
+    .safe-bottom {
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+      .sheet-canvas-wrap { box-shadow: none; border-radius: 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-200 px-4 py-3 no-print">
+    <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">✓</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-gray-900 leading-tight">مُصحّح التسميع</h1>
+          <p class="text-[11px] text-gray-500">تصحيح آلي حاسم بالقلم الأحمر • أندرويد</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btnDemo" type="button" class="px-3 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold active:scale-95 transition">تجربة جاهزة</button>
+        <button id="btnHistoryToggle" type="button" class="px-3 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold active:scale-95 transition">السجل (<span id="historyCount">0</span>)</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-gray-200 safe-bottom no-print">
+    <div class="max-w-2xl mx-auto grid grid-cols-3 gap-1 p-1.5">
+      <button data-step="1" class="step-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold flex flex-col items-center gap-0.5 bg-red-600 text-white"><span>١. نموذج الإجابة</span></button>
+      <button data-step="2" class="step-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold flex flex-col items-center gap-0.5 text-gray-600 hover:bg-gray-100"><span>٢. تصوير الورقة</span></button>
+      <button data-step="3" class="step-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold flex flex-col items-center gap-0.5 text-gray-600 hover:bg-gray-100"><span>٣. النتيجة النهائية</span></button>
+    </div>
+  </nav>
+
+  <main class="flex-1 max-w-2xl w-full mx-auto px-3 sm:px-4 pt-4 pb-24 space-y-4">
+    <div id="toastBox" class="hidden rounded-2xl px-4 py-3 text-sm font-bold border shadow-sm transition"></div>
+
+    <section class="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm no-print">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-gray-900">قاعدة التصحيح الحاسمة</h2>
+          <p class="text-xs text-gray-500">بدون مراجعة يدوية • منع المرادفات والكلمات المتشابهة المعنى</p>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 bg-gray-100 p-1 rounded-xl">
+          <button id="modeStrict" type="button" class="px-3 py-2 rounded-lg text-xs font-extrabold transition">صارم (0 / 1)</button>
+          <button id="modeTri" type="button" class="px-3 py-2 rounded-lg text-xs font-extrabold bg-red-600 text-white shadow-sm transition">ثلاثي (0 / 0.5 / 1)</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-1" class="step-panel bg-white rounded-2xl p-4 border border-gray-200 shadow-sm space-y-4 no-print">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-extrabold text-gray-900">١. إدخال نموذج الإجابة</h2>
+        <button id="btnLoadPrep3" type="button" class="text-xs font-bold text-red-600 underline">تحميل Prep 3 (25 كلمة)</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 bg-gray-100 p-1.5 rounded-xl">
+        <button id="tabPaste" type="button" class="py-2.5 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-gray-900 shadow-sm">لصق نص الإجابة</button>
+        <button id="tabScanKey" type="button" class="py-2.5 rounded-lg text-xs sm:text-sm font-extrabold text-gray-600">تصوير / رفع صورة النموذج</button>
+      </div>
+
+      <div id="viewPaste" class="space-y-3">
+        <textarea id="keyTextarea" rows="8" class="w-full rounded-xl border border-gray-300 p-3 text-xs sm:text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="1. depressing  1. مُحبِط / كئيب&#10;2. proposal  2. اقتراح..."></textarea>
+        <div class="flex gap-2">
+          <button id="btnParseKey" type="button" class="flex-1 py-3 rounded-xl bg-gray-900 text-white text-sm font-extrabold active:scale-98 transition">اعتماد القائمة المرجعية</button>
+          <button id="btnClearKey" type="button" class="px-4 py-3 rounded-xl bg-gray-100 text-gray-700 text-sm font-bold">مسح</button>
+        </div>
+      </div>
+
+      <div id="viewScanKey" class="hidden space-y-3">
+        <label class="block border-2 border-dashed border-gray-300 rounded-2xl p-5 text-center cursor-pointer hover:border-red-400 transition bg-gray-50">
+          <input id="keyImageInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <div class="text-2xl mb-1">📄</div>
+          <div class
