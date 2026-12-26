@@ -461,9 +461,9 @@
 
   var LS = { key: 'dg_gemini_key', model: 'dg_model', history: 'dg_history', mode: 'dg_mode' };
   var DEFAULT_MODEL = 'gemini-2.5-flash';
-  var MODEL_CHAIN = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];
+  var MODEL_CHAIN = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest'];
   var RED = '#dc2626';
-  var MAX_EDGE = 1800;
+  var MAX_EDGE = 1400;
 
   var state = {
     step: 1, mode: 'tri', keyEntries: [], sheet: null, imgEl: null,
@@ -611,7 +611,7 @@
           var c = document.createElement('canvas');
           c.width = w; c.height = h;
           c.getContext('2d').drawImage(img, 0, 0, w, h);
-          var dataUrl = c.toDataURL('image/jpeg', 0.9);
+          var dataUrl = c.toDataURL('image/jpeg', 0.85);
           var el = new Image();
           el.onload = function () { URL.revokeObjectURL(url); resolve({ dataUrl: dataUrl, w: w, h: h, el: el }); };
           el.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image load failed')); };
@@ -664,6 +664,17 @@
     el.style.fontWeight = '';
     el.innerHTML = html || '';
   }
+  var clockT = null, clockStart = 0;
+  function startClock() {
+    stopClock();
+    clockStart = Date.now();
+    clockT = setInterval(function () {
+      var sec = Math.round((Date.now() - clockStart) / 1000);
+      var el = $('gradeStatus');
+      if (el && !el.style.color) el.innerHTML = '<span class="spinner"></span> بيقرا الورقة... ' + sec + ' ثانية';
+    }, 1000);
+  }
+  function stopClock() { if (clockT) { clearInterval(clockT); clockT = null; } }
   function setStatusErr(msg) {
     var el = $('gradeStatus');
     if (!el) return;
@@ -686,7 +697,7 @@
           { inlineData: { mimeType: 'image/jpeg', data: b64(dataUrl) } }
         ]
       }],
-      generationConfig: { temperature: 0, maxOutputTokens: 8192, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } }
+      generationConfig: { temperature: 0, maxOutputTokens: 8192, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 512 } }
     };
   }
   function relaxBody(body) {
@@ -734,7 +745,7 @@
   function postOnce(model, body, apiKey) {
     var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 200000) : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 75000) : null;
     return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
@@ -775,6 +786,7 @@
     delete v4.generationConfig;
     return [v1, v2, v3, v4];
   }
+  var MAX_ATTEMPTS = 6;
   function isKeyError(err) {
     return !!(err && err.status === 400 && /API key not valid|API_KEY_INVALID/i.test(String(err.message || '')));
   }
@@ -785,9 +797,10 @@
     }
     var chain = modelChain();
     var variants = bodyVariants(body);
-    var mi = 0, vi = 0;
+    var mi = 0, vi = 0, tries = 0;
     function attempt() {
-      if (mi >= chain.length) return Promise.reject(state.lastError || new Error('all models failed'));
+      if (mi >= chain.length || tries >= MAX_ATTEMPTS) return Promise.reject(state.lastError || new Error('all models failed'));
+      tries++;
       var model = chain[mi];
       var b = variants[vi];
       return postOnce(model, b, apiKey).catch(function (err) {
@@ -966,6 +979,7 @@
     state.busy = true;
     refreshButtons();
     setStatus('<span class="spinner"></span> بيقرا الورقة...');
+    startClock();
     return readSheet().then(function (rows) {
       if (!rows.length) throw new Error('الورقة مفيهاش صفوف واضحة');
       state.rows = rows;
@@ -973,9 +987,11 @@
       setStep(3);
       pushHistory(state.result);
       var read = rows.filter(function (r) { return r.text; }).length;
+      stopClock();
       setStatus('اتقرأ ' + rows.length + ' صف، منهم ' + read + ' فيه إجابة. راجع اللي تحت.');
     }).catch(function (err) {
       state.lastError = err;
+      stopClock();
       var msg = errorMessage(err);
       var tech = '';
       if (err && err.status) tech = ' [كود ' + err.status + ': ' + String(err.message || '').slice(0, 140) + ']';
@@ -1202,7 +1218,7 @@
     var model = modelChain()[0];
     var body = {
       contents: [{ role: 'user', parts: [{ text: 'اكتب كلمة واحدة: تمام' }] }],
-      generationConfig: { temperature: 0, maxOutputTokens: 20, thinkingConfig: { thinkingBudget: 0 } }
+      generationConfig: { temperature: 0, maxOutputTokens: 20, thinkingConfig: { thinkingBudget: 512 } }
     };
     callModel(body).then(function (data) {
       var t = '';
